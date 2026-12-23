@@ -10,83 +10,26 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Descargar código
-        uses: actions/checkout@v4
+    - name: Descargar código
+      uses: actions/checkout@v4
 
-      - name: Configurar Node 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
+    - name: Configurar Java 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
 
-      - name: Configurar Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
+    - name: Generar llave debug oficial
+      run: keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Detectar o preparar proyecto Android
-        id: detect
-        run: |
-          GW_PATH=$(find . -maxdepth 4 -name "gradlew" | head -n 1 || true)
-          if [ -n "$GW_PATH" ]; then
-            ANDROID_DIR=$(dirname "$GW_PATH")
-            echo "found=true" >> "$GITHUB_OUTPUT"
-            echo "dir=$ANDROID_DIR" >> "$GITHUB_OUTPUT"
-            chmod +x "$GW_PATH"
+    - name: Dar permisos a Gradle
+      run: chmod +x gradlew
 
-            if [ ! -f "$ANDROID_DIR/debug.keystore" ]; then
-              keytool -genkeypair -v -keystore "$ANDROID_DIR/debug.keystore" \
-                -storepass android -alias androiddebugkey -keypass android \
-                -keyalg RSA -keysize 2048 -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
-            fi
+    - name: Compilar APK
+      run: ./gradlew assembleDebug -Pandroid.injected.signing.store.file=$PWD/debug.keystore -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android
 
-            if [ ! -f "$ANDROID_DIR/app/google-services.json" ] && [ ! -f "$ANDROID_DIR/app/src/debug/google-services.json" ]; then
-              find "$ANDROID_DIR" -name "build.gradle*" -exec sed -i -E '/google-services|googleServices/d' {} +
-            fi
-          else
-            echo "found=false" >> "$GITHUB_OUTPUT"
-            mkdir -p www
-            if [ -f "frecuencia_99.html" ]; then
-              cp frecuencia_99.html www/index.html
-            elif [ -f "Frecuencia-99/frecuencia_99.html" ]; then
-              cp Frecuencia-99/frecuencia_99.html www/index.html
-            elif [ -f "index.html" ]; then
-              cp index.html www/index.html
-            fi
-            if [ ! -f "package.json" ]; then
-              npm init -y
-              npm install @capacitor/core @capacitor/cli @capacitor/android
-              npx cap init "Frecuencia 99" "com.frecuencia99.app" --web-dir=www
-              npx cap add android
-            else
-              npm ci || npm install
-              npx cap add android || true
-            fi
-            npx cap sync android
-            chmod +x android/gradlew
-          fi
-
-      - name: Compilar APK (proyecto existente)
-        if: steps.detect.outputs.found == 'true'
-        working-directory: ${{ steps.detect.outputs.dir }}
-        run: ./gradlew assembleDebug --no-daemon
-
-      - name: Compilar APK (Capacitor)
-        if: steps.detect.outputs.found == 'false'
-        working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
-
-      - name: Subir APK (existente)
-        if: steps.detect.outputs.found == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: frecuencia-99-apk
-          path: ${{ steps.detect.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Subir APK (Capacitor)
-        if: steps.detect.outputs.found == 'false'
-        uses: actions/upload-artifact@v4
-        with:
-          name: frecuencia-99-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+    - name: Subir APK compilada
+      uses: actions/upload-artifact@v4
+      with:
+        name: sombra-en-vivo-apk
+        path: app/build/outputs/apk/debug/app-debug.apk
