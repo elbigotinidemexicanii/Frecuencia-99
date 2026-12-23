@@ -29,9 +29,21 @@ jobs:
         run: |
           GW_PATH=$(find . -maxdepth 4 -name "gradlew" | head -n 1 || true)
           if [ -n "$GW_PATH" ]; then
+            ANDROID_DIR=$(dirname "$GW_PATH")
             echo "found=true" >> "$GITHUB_OUTPUT"
-            echo "dir=$(dirname "$GW_PATH")" >> "$GITHUB_OUTPUT"
+            echo "dir=$ANDROID_DIR" >> "$GITHUB_OUTPUT"
             chmod +x "$GW_PATH"
+
+            if [ ! -f "$ANDROID_DIR/debug.keystore" ]; then
+              keytool -genkeypair -v -keystore "$ANDROID_DIR/debug.keystore" \
+                -storepass android -alias androiddebugkey -keypass android \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+
+            if [ ! -f "$ANDROID_DIR/app/google-services.json" ] && [ ! -f "$ANDROID_DIR/app/src/debug/google-services.json" ]; then
+              find "$ANDROID_DIR" -name "build.gradle*" -exec sed -i -E '/google-services|googleServices/d' {} +
+            fi
           else
             echo "found=false" >> "$GITHUB_OUTPUT"
             mkdir -p www
