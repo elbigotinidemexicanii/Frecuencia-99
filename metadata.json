@@ -1,0 +1,6 @@
+{
+  "name": "Frecuencia 99",
+  "description": "Juego 3D de terror psicológico en primera persona en una cabina de radio en el sótano.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
